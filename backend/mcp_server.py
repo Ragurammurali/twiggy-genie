@@ -18,11 +18,11 @@ def _require_user(db: TwiggyDB) -> dict[str, Any]:
 
 
 def _build_transport_security() -> TransportSecuritySettings:
+    if os.getenv("MCP_DISABLE_DNS_REBINDING", "1") == "1":
+        return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+
     allowed_hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
-    extra_hosts = os.getenv(
-        "MCP_ALLOWED_HOSTS",
-        "twiggy-genie-4-ldib.onrender.com,*.onrender.com",
-    )
+    extra_hosts = os.getenv("MCP_ALLOWED_HOSTS", "twiggy-genie-5.onrender.com")
     for host in extra_hosts.split(","):
         cleaned = host.strip()
         if cleaned and cleaned not in allowed_hosts:
