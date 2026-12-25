@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Twiggy Genie</title>
+  <style>
+    body { font-family: system-ui, sans-serif; display: grid; grid-template-columns: 2fr 1fr; gap: 16px; max-width: 1100px; margin: 24px auto; }
+    .panel { border: 1px solid #ddd; border-radius: 8px; padding: 14px; }
+    #log { height: 360px; overflow-y: auto; white-space: pre-wrap; background: #f8f9fa; padding: 10px; }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <h3>Genie Chat</h3>
+    <input id="token" placeholder="Paste Bearer token from /api/eval/token" style="width: 100%; margin-bottom: 8px;" />
+    <div id="log"></div>
+    <div style="display:flex; gap:8px; margin-top:8px;">
+      <input id="msg" placeholder="Order something spicy under ₹300..." style="flex:1;" />
+      <button onclick="sendMsg()">Send</button>
+      <button onclick="confirmOrder()">Confirm Yes</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>Live Cart</h3>
+    <pre id="cart">{}</pre>
+  </div>
+  <script>
+    let lastConfirmationId = null;
+    async function sendMsg() {
+      const token = document.getElementById("token").value.trim();
+      const message = document.getElementById("msg").value.trim();
+      const res = await fetch("/api/chat/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ message })
+      });
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      const log = document.getElementById("log");
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        for (const line of dec.decode(value).split("\n\n")) {
+          if (!line.startsWith("data: ")) continue;
+          const ev = JSON.parse(line.slice(6));
+          if (ev.type === "trace") log.textContent += `\n[trace] ${JSON.stringify(ev.tool_calls)}`;
+          if (ev.type === "message") {
+            log.textContent += `\nGenie: ${ev.text}`;
+            document.getElementById("cart").textContent = JSON.stringify(ev.cart, null, 2);
+            if (ev.preview?.confirmation_id) lastConfirmationId = ev.preview.confirmation_id;
+          }
+        }
+      }
+    }
+    async function confirmOrder() {
+      if (!lastConfirmationId) return;
+      const token = document.getElementById("token").value.trim();
+      const res = await fetch("/api/chat/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ message: "yes", confirm_order: true, confirmation_id: lastConfirmationId })
+      });
+      document.getElementById("log").textContent += `\n${await res.text()}`;
+    }
+  </script>
+</body>
+</html>
