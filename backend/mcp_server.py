@@ -1,6 +1,8 @@
+import os
 from contextvars import ContextVar
 from typing import Any
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 
 from db import TwiggyDB
 
@@ -15,8 +17,29 @@ def _require_user(db: TwiggyDB) -> dict[str, Any]:
     return user
 
 
+def _build_transport_security() -> TransportSecuritySettings:
+    allowed_hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+    extra_hosts = os.getenv(
+        "MCP_ALLOWED_HOSTS",
+        "twiggy-genie-4-ldib.onrender.com,*.onrender.com",
+    )
+    for host in extra_hosts.split(","):
+        cleaned = host.strip()
+        if cleaned and cleaned not in allowed_hosts:
+            allowed_hosts.append(cleaned)
+
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=allowed_hosts,
+    )
+
+
 def build_mcp_server(db: TwiggyDB) -> FastMCP:
-    mcp = FastMCP("Twiggy MCP", stateless_http=True)
+    mcp = FastMCP(
+        "Twiggy MCP",
+        stateless_http=True,
+        transport_security=_build_transport_security(),
+    )
 
     @mcp.tool()
     def search_restaurants(
