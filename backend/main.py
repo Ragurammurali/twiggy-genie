@@ -12,6 +12,10 @@ from pydantic import BaseModel
 from agent import run_genie_turn
 from db import TwiggyDB
 from mcp_server import build_mcp_server, current_token
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+FRONTEND_INDEX = BASE_DIR / "frontend" / "index.html"
 
 db = TwiggyDB(os.getenv("DB_PATH", "twiggy.sqlite3"))
 mcp = build_mcp_server(db)
@@ -173,7 +177,8 @@ def chat_stream(req: ChatRequest, user: dict[str, Any] = Depends(get_current_use
 
 @app.get("/")
 def index():
-    return FileResponse("frontend/index.html")
+    path = FRONTEND_INDEX if FRONTEND_INDEX.exists() else Path("frontend/index.html")
+    return FileResponse(path)
 
 
 app.mount("/mcp", BearerMiddleware(mcp_app))
