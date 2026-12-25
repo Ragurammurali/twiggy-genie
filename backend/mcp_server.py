@@ -35,11 +35,14 @@ def _build_transport_security() -> TransportSecuritySettings:
 
 
 def build_mcp_server(db: TwiggyDB) -> FastMCP:
+    ts = _build_transport_security()
     mcp = FastMCP(
         "Twiggy MCP",
         stateless_http=True,
-        transport_security=_build_transport_security(),
+        transport_security=ts,
     )
+    if hasattr(mcp, "settings") and hasattr(mcp.settings, "transport_security"):
+        mcp.settings.transport_security = ts
 
     @mcp.tool()
     def search_restaurants(
